@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Neon Dash X</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: black; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+// GAME STATE
+let gameOver = false;
+let speed = 6;
+let gravity = 0.8;
+let mode = "cube"; // cube or ship
+
+// PLAYER
+let player = {
+  x: 150,
+  y: 300,
+  size: 30,
+  velocityY: 0,
+  jumping: false
+};
+
+// OBJECTS
+let spikes = [{x:600},{x:1000},{x:1400}];
+let portals = [{x:1200, type:"gravity"}];
+let pads = [{x:800}];
+
+// SOUND (basic beat)
+let audio = new Audio("https://www.soundjay.com/buttons/sounds/button-16.mp3");
+setInterval(()=> { if(!gameOver) audio.play(); }, 600);
+
+// DRAW
+function glow(color) {
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = color;
+  ctx.fillStyle = color;
+}
+
+function drawPlayer() {
+  glow("cyan");
+  ctx.fillRect(player.x, player.y, player.size, player.size);
+  ctx.shadowBlur = 0;
+}
+
+function drawSpikes() {
+  glow("magenta");
+  spikes.forEach(s => {
+    ctx.beginPath();
+    ctx.moveTo(s.x, 330);
+    ctx.lineTo(s.x+15, 300);
+    ctx.lineTo(s.x+30, 330);
+    ctx.fill();
+  });
+}
+
+function drawPads() {
+  glow("yellow");
+  pads.forEach(p => {
+    ctx.fillRect(p.x, 320, 30, 10);
+  });
+}
+
+function drawPortals() {
+  glow("lime");
+  portals.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, 315, 15, 0, Math.PI*2);
+    ctx.fill();
+  });
+}
+
+function drawGround() {
+  ctx.fillStyle = "#111";
+  ctx.fillRect(0, 330, canvas.width, 50);
+}
+
+// UPDATE
+function updateObjects(arr, spacing=600) {
+  arr.forEach(o => {
+    o.x -= speed;
+    if (o.x < -50) o.x = canvas.width + Math.random()*spacing;
+  });
+}
+
+function checkCollision() {
+  spikes.forEach(s => {
+    if (
+      player.x < s.x + 30 &&
+      player.x + player.size > s.x &&
+      player.y + player.size > 300
+    ) die();
+  });
+}
+
+function checkPads() {
+  pads.forEach(p => {
+    if (
+      player.x < p.x + 30 &&
+      player.x + player.size > p.x &&
+      player.y + player.size >= 320
+    ) {
+      player.velocityY = -18; // boosted jump
+    }
+  });
+}
+
+function checkPortals() {
+  portals.forEach(p => {
+    if (
+      player.x < p.x + 30 &&
+      player.x + player.size > p.x
+    ) {
+      gravity *= -1; // flip gravity
+      mode = (mode === "cube") ? "ship" : "cube";
+      p.x = -100; // prevent spam
+    }
+  });
+}
+
+function die() {
+  gameOver = true;
+  alert("💀 You died! Press OK to restart.");
+  location.reload();
+}
+
+// MAIN LOOP
+function update() {
+  if (gameOver) return;
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  // physics
+  if (mode === "cube") {
+    player.velocityY += gravity;
+  } else {
+    // ship mode = smoother float
+    player.velocityY += gravity * 0.4;
+  }
+
+  player.y += player.velocityY;
+
+  // ground/ceiling clamp
+  if (gravity > 0 && player.y > 300) {
+    player.y = 300;
+    player.velocityY = 0;
+    player.jumping = false;
+  }
+  if (gravity < 0 && player.y < 50) {
+    player.y = 50;
+    player.velocityY = 0;
+  }
+
+  drawGround();
+  drawPlayer();
+  drawSpikes();
+  drawPads();
+  drawPortals();
+
+  updateObjects(spikes);
+  updateObjects(pads);
+  updateObjects(portals);
+
+  checkCollision();
+  checkPads();
+  checkPortals();
+
+  requestAnimationFrame(update);
+}
+
+// INPUT
+window.addEventListener("keydown", e => {
+  if (e.code === "Space") {
+    if (mode === "cube") {
+      if (!player.jumping) {
+        player.velocityY = gravity > 0 ? -15 : 15;
+        player.jumping = true;
+      }
+    } else {
+      // ship mode hold feel
+      player.velocityY = gravity > 0 ? -6 : 6;
+    }
+  }
+});
+
+// START
+update();
+</script>
+</body>
+</html>
